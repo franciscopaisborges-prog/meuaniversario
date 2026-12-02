@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vídeo Bolha</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    background: linear-gradient(135deg, #1e3c72, #2a5298 40%, #e96443);
+    font-family: system-ui, sans-serif;
+  }
+  .bolha {
+    --d: 85.6mm; /* largura de um cartão de crédito */
+    position: fixed; left: 40px; top: 40px;
+    width: var(--d); height: var(--d);
+    border-radius: 50%;
+    cursor: grab; touch-action: none; user-select: none;
+    box-shadow: 0 12px 30px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.25);
+    transition: transform .2s ease;
+  }
+  .bolha.arrastar { cursor: grabbing; transform: scale(1.04); }
+  .bolha video {
+    width: 100%; height: 100%; object-fit: cover;
+    border-radius: 50%; display: block; pointer-events: none;
+    background: #111;
+  }
+  /* camadas de vidro */
+  .vidro, .vidro::before, .vidro::after {
+    position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  }
+  .vidro {
+    box-shadow:
+      inset 0 0 0 1.5px rgba(255,255,255,.55),
+      inset 0 -10px 20px rgba(255,255,255,.18),
+      inset 0 10px 25px rgba(255,255,255,.25),
+      inset 0 0 30px rgba(255,255,255,.15);
+    background: radial-gradient(circle at 50% 50%, transparent 68%, rgba(255,255,255,.14) 90%, rgba(255,255,255,.35) 100%);
+  }
+  .vidro::before { /* brilho superior */
+    content: ""; inset: 4% 16% 56% 16%;
+    background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0));
+    filter: blur(1px);
+  }
+  .vidro::after { /* reflexo inferior */
+    content: "";
+    background: radial-gradient(ellipse 45% 20% at 50% 96%, rgba(255,255,255,.35), transparent 70%);
+  }
+  .escolher {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    color: #fff; font-size: 14px; text-align: center; border-radius: 50%;
+    background: rgba(255,255,255,.08); backdrop-filter: blur(8px);
+    cursor: pointer;
+  }
+  .escolher[hidden] { display: none; }
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+<div class="bolha" id="bolha">
+  <video id="video" loop playsinline autoplay></video>
+  <label class="escolher" id="escolher">Clica ou larga<br>um vídeo aqui
+    <input type="file" id="ficheiro" accept="video/*">
+  </label>
+  <div class="vidro"></div>
+</div>
+<script>
+  const bolha = document.getElementById('bolha');
+  const video = document.getElementById('video');
+  const escolher = document.getElementById('escolher');
+  const ficheiro = document.getElementById('ficheiro');
+
+  function carregar(f) {
+    if (!f || !f.type.startsWith('video/')) return;
+    video.src = URL.createObjectURL(f);
+    video.play();
+    escolher.hidden = true;
+  }
+  ficheiro.addEventListener('change', e => carregar(e.target.files[0]));
+  addEventListener('dragover', e => e.preventDefault());
+  addEventListener('drop', e => { e.preventDefault(); carregar(e.dataTransfer.files[0]); });
+
+  // arrastar
+  let dx = 0, dy = 0, moveu = false;
+  bolha.addEventListener('pointerdown', e => {
+    if (!escolher.hidden) return;
+    const r = bolha.getBoundingClientRect();
+    dx = e.clientX - r.left; dy = e.clientY - r.top; moveu = false;
+    bolha.setPointerCapture(e.pointerId);
+    bolha.classList.add('arrastar');
+  });
+  bolha.addEventListener('pointermove', e => {
+    if (!bolha.hasPointerCapture(e.pointerId)) return;
+    moveu = true;
+    const d = bolha.offsetWidth;
+    bolha.style.left = Math.min(Math.max(0, e.clientX - dx), innerWidth - d) + 'px';
+    bolha.style.top = Math.min(Math.max(0, e.clientY - dy), innerHeight - d) + 'px';
+  });
+  bolha.addEventListener('pointerup', () => bolha.classList.remove('arrastar'));
+
+  // duplo clique: pausa/retoma
+  bolha.addEventListener('dblclick', () => video.paused ? video.play() : video.pause());
+</script>
+</body>
+</html>
